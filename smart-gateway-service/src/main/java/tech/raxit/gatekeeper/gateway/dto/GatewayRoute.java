@@ -19,6 +19,7 @@ public class GatewayRoute {
     private String routeId;
     private String name;
     private String pathPattern;
+    private String targetBaseUrl;
     private String targetPathPrefix;
     private Integer requestsPerMinute;
     private Integer responseTimeoutMs;

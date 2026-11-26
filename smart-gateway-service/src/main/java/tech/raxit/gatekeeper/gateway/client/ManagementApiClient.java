@@ -68,7 +68,7 @@ public class ManagementApiClient {
                 .retrieve()
                 .body(LoginResponse.class);
 
-        if (response == null || response.getToken() == null || !response.getRole().equals("GATEWAY_SERVICE")) {
+        if (response == null || response.getToken() == null || !"GATEWAY_SERVICE".equals(response.getRole())) {
             throw new IllegalStateException("API Management did not return a GATEWAY_SERVICE token");
         }
 

@@ -16,15 +16,27 @@ import java.util.List;
 @RequiredArgsConstructor
 public class GatewayConfigurationLoader implements ApplicationRunner {
     private final ManagementApiClient managementApiClient;
+    private final RouteRegistry routeRegistry;
 
     @Override
     public void run(@NonNull ApplicationArguments args) throws Exception {
         refresh();
     }
 
-    public void refresh() {
+    public synchronized void refresh() {
         List<GatewayRoute> routes = managementApiClient.fetchActiveRoutes();
 
-        routes.forEach(r -> log.info("Route: {}", r.getTargetPathPrefix()));
+        if (routes == null) throw new IllegalStateException("Management API returned no route list");
+        routeRegistry.replaceAll(routes);
+        routes.stream().filter(GatewayRoute::isActive).forEach(route -> {
+            log.info(
+                    "Route loaded: id={}, pathPattern={}, target={}, active={}",
+                    route.getRouteId(),
+                    route.getPathPattern(),
+                    TargetUrlResolver.target(route),
+                    route.isActive()
+            );
+        });
+
     }
 }
