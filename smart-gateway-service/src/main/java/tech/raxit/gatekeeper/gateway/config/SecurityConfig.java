@@ -13,7 +13,7 @@ import org.springframework.security.web.SecurityFilterChain;
 public class SecurityConfig {
     @Bean
     public SecurityFilterChain publicSecurityFilterChain(HttpSecurity http,
-            @Value("${gateway.security.local-testing:false}") boolean localTesting) throws Exception {
+                                                         @Value("${gateway.security.local-testing:false}") boolean localTesting) throws Exception {
         http.csrf(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)

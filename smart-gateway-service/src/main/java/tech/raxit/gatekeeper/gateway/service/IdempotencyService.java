@@ -20,12 +20,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
-import java.util.ArrayList;
-import java.util.HexFormat;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 
 @Slf4j
 @Service
@@ -41,15 +36,15 @@ public class IdempotencyService {
     private static final DefaultRedisScript<Long> COMPLETE_SCRIPT =
             new DefaultRedisScript<>(
                     """
-                    if redis.call('GET', KEYS[1]) == ARGV[1] then
-                        redis.call(
-                            'SET', KEYS[1], ARGV[2],
-                            'EX', ARGV[3]
-                        )
-                        return 1
-                    end
-                    return 0
-                    """,
+                            if redis.call('GET', KEYS[1]) == ARGV[1] then
+                                redis.call(
+                                    'SET', KEYS[1], ARGV[2],
+                                    'EX', ARGV[3]
+                                )
+                                return 1
+                            end
+                            return 0
+                            """,
                     Long.class
             );
 

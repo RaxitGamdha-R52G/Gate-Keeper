@@ -26,16 +26,16 @@ public class RateLimitService {
 
         rateLimitScript.setScriptText(
                 """
-                local current = redis.call('INCR', KEYS[1])
-        
-                if current == 1 or redis.call('TTL', KEYS[1]) < 0 then
-                    redis.call('EXPIRE', KEYS[1], ARGV[1])
-                end
-        
-                local ttl = redis.call('TTL', KEYS[1])
-        
-                return tostring(current) .. ':' .. tostring(ttl)
-                """
+                        local current = redis.call('INCR', KEYS[1])
+                        
+                        if current == 1 or redis.call('TTL', KEYS[1]) < 0 then
+                            redis.call('EXPIRE', KEYS[1], ARGV[1])
+                        end
+                        
+                        local ttl = redis.call('TTL', KEYS[1])
+                        
+                        return tostring(current) .. ':' .. tostring(ttl)
+                        """
         );
     }
 

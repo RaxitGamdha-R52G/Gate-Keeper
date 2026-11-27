@@ -4,8 +4,8 @@ import org.springframework.http.server.PathContainer;
 import org.springframework.stereotype.Service;
 import org.springframework.web.util.pattern.PathPattern;
 import org.springframework.web.util.pattern.PathPatternParser;
-import tech.raxit.gatekeeper.gateway.model.CompiledRoute;
 import tech.raxit.gatekeeper.gateway.dto.GatewayRoute;
+import tech.raxit.gatekeeper.gateway.model.CompiledRoute;
 
 import java.util.Collections;
 import java.util.List;

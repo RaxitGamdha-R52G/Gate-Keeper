@@ -2,8 +2,9 @@ package tech.raxit.gatekeeper.gateway.service;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.stereotype.Service;
-import tech.raxit.gatekeeper.gateway.model.CompiledRoute;
 import tech.raxit.gatekeeper.gateway.dto.GatewayRoute;
+import tech.raxit.gatekeeper.gateway.model.CompiledRoute;
+
 import java.net.URI;
 
 @Service
@@ -27,6 +28,7 @@ public class TargetUrlResolver {
         validate(uri);
         return uri;
     }
+
     private static void validate(URI uri) {
         if (!("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme()))
                 || uri.getHost() == null || uri.getRawUserInfo() != null
@@ -34,6 +36,7 @@ public class TargetUrlResolver {
             throw new IllegalArgumentException("Invalid HTTP target URL");
         }
     }
+
     public URI resolve(CompiledRoute compiled, HttpServletRequest request) {
         String path = request.getRequestURI();
         String prefix = compiled.getSourcePathPrefix();
@@ -44,7 +47,8 @@ public class TargetUrlResolver {
         if (request.getQueryString() != null) value += "?" + request.getQueryString();
         return URI.create(value);
     }
+
     private static String trimSlash(String value) {
-        return value.endsWith("/") ? value.substring(0, value.length()-1) : value;
+        return value.endsWith("/") ? value.substring(0, value.length() - 1) : value;
     }
 }
