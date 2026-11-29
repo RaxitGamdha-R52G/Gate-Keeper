@@ -8,29 +8,33 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import tech.raxit.gatekeeper.contracts.analytics.GatewayOutcome;
+import tech.raxit.gatekeeper.contracts.security.GatekeeperRoles;
 import tech.raxit.gatekeeper.gateway.analytics.AnalyticsStage;
 import tech.raxit.gatekeeper.gateway.analytics.GatewayAnalyticsContext;
 import tech.raxit.gatekeeper.gateway.analytics.GatewayOutcomeMapper;
 import tech.raxit.gatekeeper.gateway.client.TargetApiClient;
-import tech.raxit.gatekeeper.gateway.dto.GatewayErrorResponse;
 import tech.raxit.gatekeeper.gateway.dto.GatewayRoute;
 import tech.raxit.gatekeeper.gateway.exception.GatewayPolicyException;
 import tech.raxit.gatekeeper.gateway.model.CompiledRoute;
 import tech.raxit.gatekeeper.gateway.model.IdempotencyResult;
 import tech.raxit.gatekeeper.gateway.model.RateLimitResult;
 import tech.raxit.gatekeeper.gateway.util.CorrelationIdUtils;
+import tech.raxit.gatekeeper.security.identity.CurrentIdentity;
+import tech.raxit.gatekeeper.web.dto.response.ExceptionResponseDto;
+import tech.raxit.gatekeeper.web.exception.ExceptionResponseFactory;
 import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.net.URI;
-import java.time.LocalDateTime;
 import java.util.concurrent.TimeUnit;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
+@PreAuthorize("hasRole('" + GatekeeperRoles.ORGANIZATION_ADMIN + "')")
 public class GatewayService {
 
     private static final int MAX_REQUEST_BODY_SIZE =
@@ -43,6 +47,7 @@ public class GatewayService {
     private final HeaderRuleService headerRuleService;
     private final TargetUrlResolver targetUrlResolver;
     private final TargetApiClient targetApiClient;
+    private final CurrentIdentity currentIdentity;
 
     @Value("${gateway.instance-id}")
     private String gatewayInstanceId;
@@ -51,6 +56,9 @@ public class GatewayService {
             HttpServletRequest request
     ) {
         long startedAt = System.nanoTime();
+
+        Long organizationId =
+                currentIdentity.getRequiredOrganizationId();
 
         GatewayAnalyticsContext context =
                 getOrCreateAnalyticsContext(request);
@@ -71,7 +79,10 @@ public class GatewayService {
                     AnalyticsStage.ROUTE_MATCHING
             )) {
                 compiledRoute = routeRegistry
-                        .find(request.getRequestURI())
+                        .find(
+                                organizationId,
+                                request.getRequestURI()
+                        )
                         .orElseThrow(() ->
                                 new GatewayPolicyException(
                                         HttpStatus.NOT_FOUND,
@@ -113,10 +124,7 @@ public class GatewayService {
             try (var ignored = context.startTimer(
                     AnalyticsStage.RATE_LIMIT
             )) {
-                rateLimit = rateLimitService.check(
-                        route,
-                        request.getRemoteAddr()
-                );
+                rateLimit = rateLimitService.check(route);
             }
 
             if (rateLimit.getLimit() > 0) {
@@ -312,7 +320,8 @@ public class GatewayService {
                     exception.getMessage(),
                     correlationId,
                     policyHeaders,
-                    context
+                    context,
+                    request.getRequestURI()
             );
 
         } catch (IOException exception) {
@@ -329,7 +338,8 @@ public class GatewayService {
                     "Unable to read request body",
                     correlationId,
                     policyHeaders,
-                    context
+                    context,
+                    request.getRequestURI()
             );
 
         } catch (Exception exception) {
@@ -352,7 +362,8 @@ public class GatewayService {
                     "An unexpected gateway error occurred",
                     correlationId,
                     policyHeaders,
-                    context
+                    context,
+                    request.getRequestURI()
             );
 
         } finally {
@@ -517,14 +528,14 @@ public class GatewayService {
             String message,
             String correlationId,
             HttpHeaders additionalHeaders,
-            GatewayAnalyticsContext context
+            GatewayAnalyticsContext context,
+            String requestURI
     ) {
-        GatewayErrorResponse response =
-                new GatewayErrorResponse(
-                        status.value(),
+        ExceptionResponseDto response =
+                ExceptionResponseFactory.create(
+                        status,
                         message,
-                        correlationId,
-                        LocalDateTime.now()
+                        requestURI
                 );
 
         HttpHeaders headers = new HttpHeaders();
@@ -533,21 +544,13 @@ public class GatewayService {
             headers.putAll(additionalHeaders);
         }
 
-        headers.setContentType(
-                MediaType.APPLICATION_JSON
-        );
+        headers.setContentType(MediaType.APPLICATION_JSON);
 
-        headers.set(
-                "X-Correlation-ID",
-                correlationId
-        );
+        headers.set("X-Correlation-ID", correlationId);
 
-        byte[] body =
-                objectMapper.writeValueAsBytes(response);
+        byte[] body = objectMapper.writeValueAsBytes(response);
 
-        context.setResponseSizeBytes(
-                (long) body.length
-        );
+        context.setResponseSizeBytes((long) body.length);
 
         return ResponseEntity
                 .status(status)

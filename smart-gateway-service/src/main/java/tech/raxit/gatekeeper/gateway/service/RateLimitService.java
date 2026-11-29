@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import tech.raxit.gatekeeper.gateway.dto.GatewayRoute;
 import tech.raxit.gatekeeper.gateway.exception.GatewayPolicyException;
 import tech.raxit.gatekeeper.gateway.model.RateLimitResult;
+import tech.raxit.gatekeeper.security.identity.CurrentIdentity;
 
 import java.util.Collections;
 
@@ -17,9 +18,14 @@ public class RateLimitService {
 
     private final StringRedisTemplate redisTemplate;
     private final DefaultRedisScript<String> rateLimitScript;
+    private final CurrentIdentity currentIdentity;
 
-    public RateLimitService(StringRedisTemplate redisTemplate) {
+    public RateLimitService(
+            StringRedisTemplate redisTemplate,
+            CurrentIdentity currentIdentity
+    ) {
         this.redisTemplate = redisTemplate;
+        this.currentIdentity = currentIdentity;
 
         rateLimitScript = new DefaultRedisScript<>();
         rateLimitScript.setResultType(String.class);
@@ -39,15 +45,15 @@ public class RateLimitService {
         );
     }
 
-    public RateLimitResult check(GatewayRoute route, String clientIp) {
+    public RateLimitResult check(GatewayRoute route) {
         if (route.getRequestsPerMinute() == null) {
             return RateLimitResult.skipped();
         }
 
-        String key = "gateway:rate:%d:%s:%s".formatted(
+        String key = "gateway:rate:user:%d:%s:%s".formatted(
                 route.getOrganizationId(),
                 route.getRouteId(),
-                clientIp.replace(":", "_")
+                currentIdentity.getUsername()
         );
 
         try {

@@ -2,14 +2,15 @@ package tech.raxit.gatekeeper.analytics.controller;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import tech.raxit.gatekeeper.analytics.dto.request.AnalyticsFilter;
 import tech.raxit.gatekeeper.analytics.dto.response.TrafficOverviewResponse;
-import tech.raxit.gatekeeper.analytics.exception.AnalyticsExceptionHandler;
-import tech.raxit.gatekeeper.analytics.exception.InvalidAnalyticsQueryException;
 import tech.raxit.gatekeeper.analytics.model.LatencyMetric;
 import tech.raxit.gatekeeper.analytics.service.AnalyticsQueryService;
+import tech.raxit.gatekeeper.web.exception.ApiException;
+import tech.raxit.gatekeeper.web.exception.GlobalExceptionHandler;
 
 import java.time.Instant;
 
@@ -33,12 +34,13 @@ class AnalyticsControllerTest {
     void setUp() {
         analyticsQueryService = mock(AnalyticsQueryService.class);
 
-        AnalyticsController controller = new AnalyticsController(analyticsQueryService);
+        AnalyticsController controller =
+                new AnalyticsController(analyticsQueryService);
 
         mockMvc = MockMvcBuilders
                 .standaloneSetup(controller)
                 .setControllerAdvice(
-                        new AnalyticsExceptionHandler()
+                        new GlobalExceptionHandler()
                 )
                 .build();
     }
@@ -64,8 +66,8 @@ class AnalyticsControllerTest {
                 );
 
         when(analyticsQueryService.getTrafficOverview(
-                        any(AnalyticsFilter.class)
-                )).thenReturn(response);
+                any(AnalyticsFilter.class)
+        )).thenReturn(response);
 
         mockMvc.perform(
                         get(BASE_URL + "/traffic")
@@ -131,47 +133,53 @@ class AnalyticsControllerTest {
     @Test
     void shouldRejectInvalidLatencyMetric() throws Exception {
         mockMvc.perform(
-            get(BASE_URL + "/latency")
-                .param("from", FROM.toString())
-                .param("to", TO.toString())
-                .param("metric", "INVALID")
-        ).andExpect(status().isBadRequest())
-        .andExpect(
-            jsonPath("$.code")
-                .value("INVALID_QUERY_PARAMETER")
-        );
+                        get(BASE_URL + "/latency")
+                                .param("from", FROM.toString())
+                                .param("to", TO.toString())
+                                .param("metric", "INVALID")
+                )
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.error").value("Bad Request"))
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("Invalid value for parameter: metric")
+                );
     }
 
     @Test
     void shouldRejectInvalidOrganizationIdType() throws Exception {
         mockMvc.perform(
-            get(BASE_URL + "/traffic")
-                .param("from", FROM.toString())
-                .param("to", TO.toString())
-                .param("organizationId", "abc")
+                get(BASE_URL + "/traffic")
+                        .param("from", FROM.toString())
+                        .param("to", TO.toString())
+                        .param("organizationId", "abc")
         ).andExpect(status().isBadRequest());
     }
 
     @Test
     void shouldHandleInvalidAnalyticsQuery() throws Exception {
+
         when(analyticsQueryService.getTrafficOverview(
-                   any(AnalyticsFilter.class)
-            )
-        ).thenThrow(
-                new InvalidAnalyticsQueryException(
+                any(AnalyticsFilter.class)
+        )).thenThrow(
+                new ApiException(
+                        HttpStatus.BAD_REQUEST,
                         "Invalid time range"
                 )
         );
 
         mockMvc.perform(
-                    get(BASE_URL + "/traffic")
-                        .param("from", TO.toString())
-                        .param("to", FROM.toString())
+                        get(BASE_URL + "/traffic")
+                                .param("from", TO.toString())
+                                .param("to", FROM.toString())
                 )
                 .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.error").value("Bad Request"))
                 .andExpect(
-                    jsonPath("$.code")
-                        .value("INVALID_ANALYTICS_QUERY")
+                        jsonPath("$.message")
+                                .value("Invalid time range")
                 );
     }
 
@@ -189,9 +197,9 @@ class AnalyticsControllerTest {
 
         for (String endpoint : endpoints) {
             mockMvc.perform(
-                get(BASE_URL + endpoint)
-                    .param("from", FROM.toString())
-                    .param("to", TO.toString())
+                    get(BASE_URL + endpoint)
+                            .param("from", FROM.toString())
+                            .param("to", TO.toString())
             ).andExpect(status().isOk());
         }
 

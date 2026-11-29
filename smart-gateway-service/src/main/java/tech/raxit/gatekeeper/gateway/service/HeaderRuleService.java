@@ -46,6 +46,8 @@ public class HeaderRuleService {
 
         removeExcludedHeaders(headers);
 
+        headers.remove(HttpHeaders.AUTHORIZATION);
+
         // Do not trust client-supplied forwarding headers.
         headers.remove("Forwarded");
         headers.remove("X-Forwarded-For");

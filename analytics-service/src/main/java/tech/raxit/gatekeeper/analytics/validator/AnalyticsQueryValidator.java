@@ -1,10 +1,10 @@
 package tech.raxit.gatekeeper.analytics.validator;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
-
 import tech.raxit.gatekeeper.analytics.dto.request.AnalyticsFilter;
-import tech.raxit.gatekeeper.analytics.exception.InvalidAnalyticsQueryException;
+import tech.raxit.gatekeeper.web.exception.ApiException;
 
 import java.time.Duration;
 
@@ -109,7 +109,10 @@ public class AnalyticsQueryValidator {
             String message
     ) {
         if (!condition) {
-            throw new InvalidAnalyticsQueryException(message);
+            throw new ApiException(
+                    HttpStatus.BAD_REQUEST,
+                    message
+            );
         }
     }
 }

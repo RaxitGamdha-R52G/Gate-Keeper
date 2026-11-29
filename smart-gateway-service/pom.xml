@@ -32,6 +32,16 @@
 	<dependencies>
 		<dependency>
 			<groupId>tech.raxit.gatekeeper</groupId>
+			<artifactId>gatekeeper-web</artifactId>
+			<version>0.0.1-SNAPSHOT</version>
+		</dependency>
+		<dependency>
+			<groupId>tech.raxit.gatekeeper</groupId>
+			<artifactId>gatekeeper-security</artifactId>
+			<version>0.0.1-SNAPSHOT</version>
+		</dependency>
+		<dependency>
+			<groupId>tech.raxit.gatekeeper</groupId>
 			<artifactId>gatekeeper-contracts</artifactId>
 			<version>0.0.1-SNAPSHOT</version>
 		</dependency>

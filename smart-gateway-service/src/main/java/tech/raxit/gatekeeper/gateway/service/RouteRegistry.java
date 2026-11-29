@@ -9,6 +9,7 @@ import tech.raxit.gatekeeper.gateway.model.CompiledRoute;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -51,11 +52,20 @@ public class RouteRegistry {
         routes.set(compiledRoutes);
     }
 
-    public Optional<CompiledRoute> find(String requestPath) {
+    public Optional<CompiledRoute> find(
+            Long organizationId,
+            String requestPath
+    ) {
+        Objects.requireNonNull(organizationId, "Organization ID is required");
+
         PathContainer path = PathContainer.parsePath(requestPath);
 
         return routes.get()
                 .stream()
+                .filter(route -> Objects.equals(
+                        route.getGatewayRoute().getOrganizationId(),
+                        organizationId
+                ))
                 .filter(route -> route.getPathPattern().matches(path))
                 .findFirst();
     }

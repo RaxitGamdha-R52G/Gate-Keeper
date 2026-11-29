@@ -1,19 +1,18 @@
 package tech.raxit.gatekeeper.analytics.service;
 
 import lombok.RequiredArgsConstructor;
-
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
-
 import tech.raxit.gatekeeper.analytics.dto.request.AnalyticsFilter;
 import tech.raxit.gatekeeper.analytics.dto.response.*;
-import tech.raxit.gatekeeper.analytics.exception.InvalidAnalyticsQueryException;
 import tech.raxit.gatekeeper.analytics.model.DistributionMetric;
 import tech.raxit.gatekeeper.analytics.model.LatencyMetric;
 import tech.raxit.gatekeeper.analytics.model.ProcessingMetric;
 import tech.raxit.gatekeeper.analytics.repository.AnalyticsQueryRepository;
-import tech.raxit.gatekeeper.analytics.validator.AnalyticsQueryValidator;
 import tech.raxit.gatekeeper.contracts.analytics.AuthenticationOutcome;
 import tech.raxit.gatekeeper.contracts.analytics.GatewayOutcome;
+import tech.raxit.gatekeeper.web.exception.ApiException;
 
 import java.time.Duration;
 import java.util.Arrays;
@@ -23,14 +22,12 @@ import java.util.function.Function;
 
 @Service
 @RequiredArgsConstructor
+@PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ORGANIZATION_ADMIN')")
 public class AnalyticsQueryService {
 
     private final AnalyticsQueryRepository queryRepository;
-    private final AnalyticsQueryValidator queryValidator;
 
     public TrafficOverviewResponse getTrafficOverview(AnalyticsFilter filter) {
-        queryValidator.validate(filter);
-
         AnalyticsQueryRepository.TrafficCounts counts =
                 queryRepository.getTrafficCounts(filter);
 
@@ -110,10 +107,9 @@ public class AnalyticsQueryService {
             AnalyticsFilter filter,
             LatencyMetric metric
     ) {
-        queryValidator.validate(filter);
-
         if (metric == null) {
-            throw new InvalidAnalyticsQueryException(
+            throw new ApiException(
+                    HttpStatus.BAD_REQUEST,
                     "Latency metric is required"
             );
         }
@@ -214,8 +210,6 @@ public class AnalyticsQueryService {
             DistributionMetric metric,
             Function<Object, T> valueMapper
     ) {
-        queryValidator.validate(filter);
-
         List<AnalyticsQueryRepository.DistributionCount> counts =
                 queryRepository.getDistributionCounts(
                         filter,
@@ -251,8 +245,6 @@ public class AnalyticsQueryService {
     }
 
     public RateLimitOverviewResponse getRateLimitOverview(AnalyticsFilter filter) {
-        queryValidator.validate(filter);
-
         AnalyticsQueryRepository.RateLimitCounts counts =
                 queryRepository.getRateLimitCounts(filter);
 
@@ -302,8 +294,6 @@ public class AnalyticsQueryService {
     }
 
     public IdempotencyOverviewResponse getIdempotencyOverview(AnalyticsFilter filter) {
-        queryValidator.validate(filter);
-
         AnalyticsQueryRepository.IdempotencyCounts counts =
                 queryRepository.getIdempotencyCounts(filter);
 
@@ -428,8 +418,6 @@ public class AnalyticsQueryService {
     }
 
     public ProcessingOverviewResponse getProcessingOverview(AnalyticsFilter filter) {
-        queryValidator.validate(filter);
-
         AnalyticsQueryRepository.ProcessingCounts counts =
                 queryRepository.getProcessingCounts(filter);
 

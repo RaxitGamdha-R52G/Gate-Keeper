@@ -2,45 +2,38 @@ package tech.raxit.gatekeeper.management.service;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import tech.raxit.gatekeeper.management.entity.Organization;
-import tech.raxit.gatekeeper.management.entity.enums.OrganizationStatus;
-import tech.raxit.gatekeeper.management.exception.ApiException;
 import tech.raxit.gatekeeper.management.repository.OrganizationRepository;
+import tech.raxit.gatekeeper.security.identity.CurrentIdentity;
+import tech.raxit.gatekeeper.web.exception.ApiException;
 
 @Component
 @RequiredArgsConstructor
 public class TenantContext {
 
     private final OrganizationRepository organizationRepository;
+    private final CurrentIdentity currentIdentity;
 
-    @Transactional
+    @Transactional(readOnly = true)
     public Organization getOrganization() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        Long organizationId =
+                currentIdentity.getRequiredOrganizationId();
 
-        Long organizationId = null;
+        Organization organization =
+                organizationRepository.findById(organizationId)
+                        .orElseThrow(() -> new ApiException(
+                                HttpStatus.FORBIDDEN,
+                                "Organization does not exist"
+                        ));
 
-        if(authentication instanceof JwtAuthenticationToken jwtAuthenticationToken) {
-            organizationId = jwtAuthenticationToken.getToken().getClaim("organizationId");
-        }
-
-        if(organizationId == null) {
-            invalidateToken();
-        }
-
-        Organization organization = organizationRepository.findById(organizationId)
-                .orElseThrow(() -> new ApiException(HttpStatus.FORBIDDEN, "Organization does not exist"));
-
-        boolean isActive = switch (organization.getStatus()) {
+        boolean isAllowed = switch (organization.getStatus()) {
             case ACTIVE, INACTIVE -> true;
             default -> false;
         };
 
-        if(!isActive) {
+        if (!isAllowed) {
             throw new ApiException(
                     HttpStatus.FORBIDDEN,
                     "The organization is not active"
@@ -48,12 +41,5 @@ public class TenantContext {
         }
 
         return organization;
-    }
-
-    private static void invalidateToken() {
-        throw new ApiException(
-                HttpStatus.FORBIDDEN,
-                "Tenant identity is missing"
-        );
     }
 }

@@ -9,6 +9,7 @@ import tech.raxit.gatekeeper.analytics.dto.response.*;
 import tech.raxit.gatekeeper.analytics.model.DistributionMetric;
 import tech.raxit.gatekeeper.analytics.model.LatencyMetric;
 import tech.raxit.gatekeeper.analytics.model.ProcessingMetric;
+import tech.raxit.gatekeeper.analytics.security.WithMockJwt;
 import tech.raxit.gatekeeper.contracts.analytics.AuthenticationOutcome;
 import tech.raxit.gatekeeper.contracts.analytics.GatewayOutcome;
 import tools.jackson.databind.ObjectMapper;
@@ -22,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.*;
         "spring.kafka.listener.auto-startup=false"
 })
 @ActiveProfiles("local")
+@WithMockJwt
 class AnalyticsQueryServiceTest {
 
     @Autowired

@@ -1,4 +1,4 @@
-package tech.raxit.gatekeeper.management.exception;
+package tech.raxit.gatekeeper.web.exception;
 
 import lombok.Getter;
 import org.springframework.http.HttpStatus;

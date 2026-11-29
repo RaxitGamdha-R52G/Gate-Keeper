@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,15 +19,16 @@ import tech.raxit.gatekeeper.management.entity.Organization;
 import tech.raxit.gatekeeper.management.entity.Role;
 import tech.raxit.gatekeeper.management.entity.enums.OrganizationStatus;
 import tech.raxit.gatekeeper.management.event.GatewayConfigurationEventService;
-import tech.raxit.gatekeeper.management.exception.ApiException;
 import tech.raxit.gatekeeper.management.repository.ManagementUserRepository;
 import tech.raxit.gatekeeper.management.repository.OrganizationRepository;
 import tech.raxit.gatekeeper.management.repository.RoleRepository;
+import tech.raxit.gatekeeper.web.exception.ApiException;
 
 import java.time.LocalDateTime;
 
 @Service
 @RequiredArgsConstructor
+@PreAuthorize("hasRole('SUPER_ADMIN')")
 public class OrganizationService {
 
     private final OrganizationRepository organizationRepository;
@@ -307,11 +309,13 @@ public class OrganizationService {
     }
 
     @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('ORGANIZATION_ADMIN')")
     public OrganizationResponse getOwnOrganization() {
         return OrganizationResponse.from(tenantContext.getOrganization());
     }
 
     @Transactional
+    @PreAuthorize("hasRole('ORGANIZATION_ADMIN')")
     public OrganizationResponse updateOwnOrganization(TenantOrganizationRequest request) {
         long startedAt = System.nanoTime();
 

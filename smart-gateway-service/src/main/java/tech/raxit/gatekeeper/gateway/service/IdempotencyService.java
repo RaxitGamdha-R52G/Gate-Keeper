@@ -3,7 +3,6 @@ package tech.raxit.gatekeeper.gateway.service;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.http.HttpHeaders;
@@ -14,6 +13,7 @@ import tech.raxit.gatekeeper.gateway.dto.GatewayRoute;
 import tech.raxit.gatekeeper.gateway.exception.GatewayPolicyException;
 import tech.raxit.gatekeeper.gateway.model.IdempotencyRecord;
 import tech.raxit.gatekeeper.gateway.model.IdempotencyResult;
+import tech.raxit.gatekeeper.security.identity.CurrentIdentity;
 import tools.jackson.databind.ObjectMapper;
 
 import java.nio.charset.StandardCharsets;
@@ -50,9 +50,7 @@ public class IdempotencyService {
 
     private final StringRedisTemplate redisTemplate;
     private final ObjectMapper objectMapper;
-
-    @Value("${gateway.security.local-testing:false}")
-    private boolean localTesting;
+    private final CurrentIdentity currentIdentity;
 
     public IdempotencyResult begin(
             GatewayRoute route,
@@ -73,16 +71,8 @@ public class IdempotencyService {
             );
         }
 
-        if (request.getUserPrincipal() == null && !localTesting) {
-            throw new GatewayPolicyException(
-                    HttpStatus.UNAUTHORIZED,
-                    "Authentication is required for idempotency",
-                    "AUTHENTICATION_REQUIRED"
-            );
-        }
-
-        String principal = request.getUserPrincipal() == null
-                ? "local-test:" + request.getRemoteAddr() : "authenticated:" + request.getUserPrincipal().getName();
+        String principal =
+                "authenticated:" + currentIdentity.getUsername();
 
         String redisKey = "gateway:idempotency:%d:%s:%s:%s"
                 .formatted(

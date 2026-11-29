@@ -1,4 +1,4 @@
-package tech.raxit.gatekeeper.management.dto.response;
+package tech.raxit.gatekeeper.web.dto.response;
 
 import lombok.Getter;
 

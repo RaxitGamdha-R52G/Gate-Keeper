@@ -1,0 +1,2 @@
+tech.raxit.gatekeeper.security.autoconfigure.JwtAutoConfiguration
+tech.raxit.gatekeeper.security.autoconfigure.ServletSecurityAutoConfiguration

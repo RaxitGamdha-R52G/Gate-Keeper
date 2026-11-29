@@ -3,6 +3,7 @@ package tech.raxit.gatekeeper.management.service;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tech.raxit.gatekeeper.management.dto.request.HeaderRuleRequest;
@@ -17,10 +18,10 @@ import tech.raxit.gatekeeper.management.entity.RouteConfigurationVersion;
 import tech.raxit.gatekeeper.management.entity.RouteHeaderRule;
 import tech.raxit.gatekeeper.management.entity.enums.OrganizationStatus;
 import tech.raxit.gatekeeper.management.event.GatewayConfigurationEventService;
-import tech.raxit.gatekeeper.management.exception.ApiException;
 import tech.raxit.gatekeeper.management.repository.ApiRouteRepository;
 import tech.raxit.gatekeeper.management.repository.ControlPlaneAuditRecordRepository;
 import tech.raxit.gatekeeper.management.repository.RouteConfigurationVersionRepository;
+import tech.raxit.gatekeeper.web.exception.ApiException;
 import tools.jackson.databind.ObjectMapper;
 
 import java.net.URI;
@@ -31,6 +32,7 @@ import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
+@PreAuthorize("hasRole('ORGANIZATION_ADMIN')")
 public class RouteService {
 
     private final ApiRouteRepository apiRouteRepository;
@@ -207,6 +209,7 @@ public class RouteService {
     }
 
     @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('GATEWAY_SERVICE')")
     public List<RouteResponse> findAllActiveForGateway() {
         return apiRouteRepository
                 .findAllByActiveTrueAndOrganizationStatus(OrganizationStatus.ACTIVE)
