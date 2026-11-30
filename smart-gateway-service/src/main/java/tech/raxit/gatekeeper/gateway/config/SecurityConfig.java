@@ -27,7 +27,11 @@ public class SecurityConfig {
                         .permitAll()
 
                         .anyRequest()
-                        .hasRole(GatekeeperRoles.ORGANIZATION_ADMIN)
+                        .access(
+                                securityConfigurer.hasRole(
+                                        GatekeeperRoles.ORGANIZATION_ADMIN
+                                )
+                        )
                 )
                 .build();
     }

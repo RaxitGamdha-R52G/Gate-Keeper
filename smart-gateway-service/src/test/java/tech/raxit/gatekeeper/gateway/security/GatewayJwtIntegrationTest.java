@@ -2,6 +2,7 @@ package tech.raxit.gatekeeper.gateway.security;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -14,11 +15,17 @@ import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
 import org.springframework.security.oauth2.jwt.*;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import tech.raxit.gatekeeper.contracts.analytics.AuthenticationOutcome;
+import tech.raxit.gatekeeper.contracts.analytics.GatewayAnalyticsEvent;
+import tech.raxit.gatekeeper.contracts.analytics.GatewayOutcome;
 import tech.raxit.gatekeeper.contracts.security.GatekeeperRoles;
 import tech.raxit.gatekeeper.contracts.security.JwtAudiences;
 import tech.raxit.gatekeeper.contracts.security.JwtClaimNames;
+import tech.raxit.gatekeeper.gateway.analytics.GatewayAnalyticsPublisher;
+import tech.raxit.gatekeeper.gateway.analytics.GatewaySecurityInstrumentation;
 import tech.raxit.gatekeeper.gateway.config.SecurityConfig;
 import tech.raxit.gatekeeper.gateway.controller.GatewayController;
+import tech.raxit.gatekeeper.gateway.filter.GatewayAnalyticsFilter;
 import tech.raxit.gatekeeper.gateway.service.GatewayService;
 import tech.raxit.gatekeeper.security.autoconfigure.JwtAutoConfiguration;
 import tech.raxit.gatekeeper.security.autoconfigure.ServletSecurityAutoConfiguration;
@@ -32,6 +39,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -49,6 +57,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 )
 @Import({
         SecurityConfig.class,
+        GatewaySecurityInstrumentation.class,
         GatewayJwtIntegrationTest.JwtTestConfiguration.class
 })
 @ImportAutoConfiguration({
@@ -68,6 +77,9 @@ class GatewayJwtIntegrationTest {
 
     @MockitoBean
     private GatewayService gatewayService;
+
+    @MockitoBean
+    private GatewayAnalyticsPublisher analyticsPublisher;
 
     private String createToken(
             JwtEncoder encoder,
@@ -149,6 +161,42 @@ class GatewayJwtIntegrationTest {
 
         verify(gatewayService)
                 .handle(any(HttpServletRequest.class));
+
+        GatewayAnalyticsEvent event =
+                captureAnalyticsEvent();
+
+        assertEquals(200, event.statusCode());
+
+        assertEquals(
+                AuthenticationOutcome.AUTHENTICATED,
+                event.authenticationOutcome()
+        );
+
+        assertEquals(
+                GatewayOutcome.SUCCESS,
+                event.outcome()
+        );
+
+        assertEquals(1L, event.organizationId());
+
+        assertNull(event.routeDatabaseId());
+
+        long totalDuration =
+                event.timings().totalDurationNanos();
+
+        assertMeasuredDuration(
+                event.timings().authenticationDurationNanos(),
+                totalDuration
+        );
+
+        assertMeasuredDuration(
+                event.timings().authorizationDurationNanos(),
+                totalDuration
+        );
+
+        assertNull(
+                event.timings().gatewayDurationNanos()
+        );
     }
 
     @Test
@@ -167,6 +215,8 @@ class GatewayJwtIntegrationTest {
                 .andExpect(status().isUnauthorized());
 
         verifyNoInteractions(gatewayService);
+
+        assertInvalidAuthenticationEvent();
     }
 
     @Test
@@ -191,6 +241,8 @@ class GatewayJwtIntegrationTest {
                 .andExpect(status().isUnauthorized());
 
         verifyNoInteractions(gatewayService);
+
+        assertInvalidAuthenticationEvent();
     }
 
     @Test
@@ -215,6 +267,8 @@ class GatewayJwtIntegrationTest {
                 .andExpect(status().isUnauthorized());
 
         verifyNoInteractions(gatewayService);
+
+        assertInvalidAuthenticationEvent();
     }
 
     @Test
@@ -233,6 +287,8 @@ class GatewayJwtIntegrationTest {
                 .andExpect(status().isUnauthorized());
 
         verifyNoInteractions(gatewayService);
+
+        assertInvalidAuthenticationEvent();
     }
 
     @Test
@@ -251,6 +307,42 @@ class GatewayJwtIntegrationTest {
                 .andExpect(status().isForbidden());
 
         verifyNoInteractions(gatewayService);
+
+        GatewayAnalyticsEvent event =
+                captureAnalyticsEvent();
+
+        assertEquals(403, event.statusCode());
+
+        assertEquals(
+                AuthenticationOutcome.ACCESS_DENIED,
+                event.authenticationOutcome()
+        );
+
+        assertEquals(
+                GatewayOutcome.ACCESS_DENIED,
+                event.outcome()
+        );
+
+        assertNull(event.organizationId());
+
+        assertNull(event.routeDatabaseId());
+
+        long totalDuration =
+                event.timings().totalDurationNanos();
+
+        assertMeasuredDuration(
+                event.timings().authenticationDurationNanos(),
+                totalDuration
+        );
+
+        assertMeasuredDuration(
+                event.timings().authorizationDurationNanos(),
+                totalDuration
+        );
+
+        assertNull(
+                event.timings().gatewayDurationNanos()
+        );
     }
 
     @Test
@@ -290,6 +382,8 @@ class GatewayJwtIntegrationTest {
                 .andExpect(status().isUnauthorized());
 
         verifyNoInteractions(gatewayService);
+
+        assertInvalidAuthenticationEvent();
     }
 
     @Test
@@ -302,6 +396,207 @@ class GatewayJwtIntegrationTest {
                 .andExpect(status().isUnauthorized());
 
         verifyNoInteractions(gatewayService);
+
+        assertInvalidAuthenticationEvent();
+    }
+
+    @Test
+    void shouldRecordMissingCredentials() throws Exception {
+        mockMvc.perform(get("/orders"))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(gatewayService);
+
+        GatewayAnalyticsEvent event =
+                captureAnalyticsEvent();
+
+        assertEquals(401, event.statusCode());
+
+        assertEquals(
+                AuthenticationOutcome.MISSING_CREDENTIALS,
+                event.authenticationOutcome()
+        );
+
+        assertEquals(
+                GatewayOutcome.AUTHENTICATION_REQUIRED,
+                event.outcome()
+        );
+
+        assertNull(event.organizationId());
+
+        assertNull(event.routeDatabaseId());
+
+        assertNull(
+                event.timings().authenticationDurationNanos()
+        );
+
+        assertMeasuredDuration(
+                event.timings().authorizationDurationNanos(),
+                event.timings().totalDurationNanos()
+        );
+
+        assertNull(
+                event.timings().gatewayDurationNanos()
+        );
+    }
+
+    @Test
+    void shouldRecordMalformedBearerHeader() throws Exception {
+        mockMvc.perform(get("/orders")
+                        .header(
+                                HttpHeaders.AUTHORIZATION,
+                                "Bearer"
+                        ))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(gatewayService);
+
+        GatewayAnalyticsEvent event =
+                captureAnalyticsEvent();
+
+        assertEquals(401, event.statusCode());
+
+        assertEquals(
+                AuthenticationOutcome.INVALID_CREDENTIALS,
+                event.authenticationOutcome()
+        );
+
+        assertEquals(
+                GatewayOutcome.AUTHENTICATION_FAILED,
+                event.outcome()
+        );
+
+        assertNull(event.organizationId());
+
+        assertNull(event.routeDatabaseId());
+
+        assertNull(
+                event.timings().authenticationDurationNanos()
+        );
+
+        assertNull(
+                event.timings().authorizationDurationNanos()
+        );
+
+        assertNull(
+                event.timings().gatewayDurationNanos()
+        );
+    }
+
+    @Test
+    void shouldAttributeUnmatchedRequestToOrganization() throws Exception {
+        String token = createToken(
+                JwtAudiences.GATEWAY,
+                GatekeeperRoles.ORGANIZATION_ADMIN,
+                1L
+        );
+
+        when(gatewayService.handle(
+                any(HttpServletRequest.class)
+        )).thenReturn(
+                ResponseEntity.notFound().build()
+        );
+
+        mockMvc.perform(get("/unknown-route")
+                        .header(
+                                HttpHeaders.AUTHORIZATION,
+                                "Bearer " + token
+                        ))
+                .andExpect(status().isNotFound());
+
+        verify(gatewayService)
+                .handle(any(HttpServletRequest.class));
+
+
+        GatewayAnalyticsEvent event =
+                captureAnalyticsEvent();
+
+        assertEquals(404, event.statusCode());
+
+        assertEquals(1L, event.organizationId());
+
+        assertNull(event.routeDatabaseId());
+
+        assertEquals(
+                AuthenticationOutcome.AUTHENTICATED,
+                event.authenticationOutcome()
+        );
+
+        assertEquals(
+                GatewayOutcome.ROUTE_NOT_FOUND,
+                event.outcome()
+        );
+
+        assertMeasuredDuration(
+                event.timings().authenticationDurationNanos(),
+                event.timings().totalDurationNanos()
+        );
+
+        assertMeasuredDuration(
+                event.timings().authorizationDurationNanos(),
+                event.timings().totalDurationNanos()
+        );
+
+        assertNull(
+                event.timings().gatewayDurationNanos()
+        );
+    }
+
+    private GatewayAnalyticsEvent captureAnalyticsEvent() {
+        ArgumentCaptor<GatewayAnalyticsEvent> captor =
+                ArgumentCaptor.forClass(
+                        GatewayAnalyticsEvent.class
+                );
+
+        verify(analyticsPublisher, times(1))
+                .publish(captor.capture());
+
+        return captor.getValue();
+    }
+
+    private void assertMeasuredDuration(
+            Long duration,
+            long totalDuration
+    ) {
+        assertNotNull(duration);
+
+        assertTrue(duration >= 0);
+
+        assertTrue(duration <= totalDuration);
+    }
+
+    private void assertInvalidAuthenticationEvent() {
+        GatewayAnalyticsEvent event =
+                captureAnalyticsEvent();
+
+        assertEquals(401, event.statusCode());
+
+        assertEquals(
+                AuthenticationOutcome.INVALID_CREDENTIALS,
+                event.authenticationOutcome()
+        );
+
+        assertEquals(
+                GatewayOutcome.AUTHENTICATION_FAILED,
+                event.outcome()
+        );
+
+        assertNull(event.organizationId());
+
+        assertNull(event.routeDatabaseId());
+
+        assertMeasuredDuration(
+                event.timings().authenticationDurationNanos(),
+                event.timings().totalDurationNanos()
+        );
+
+        assertNull(
+                event.timings().authorizationDurationNanos()
+        );
+
+        assertNull(
+                event.timings().gatewayDurationNanos()
+        );
     }
 
     @TestConfiguration(proxyBeanMethods = false)
@@ -330,6 +625,16 @@ class GatewayJwtIntegrationTest {
                     )
                     .algorithm(SignatureAlgorithm.RS256)
                     .build();
+        }
+
+        @Bean
+        GatewayAnalyticsFilter gatewayAnalyticsFilter(
+                GatewayAnalyticsPublisher analyticsPublisher
+        ) {
+            return new GatewayAnalyticsFilter(
+                    "gateway-test-01",
+                    analyticsPublisher
+            );
         }
     }
 }

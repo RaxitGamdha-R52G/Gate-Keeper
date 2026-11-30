@@ -5,6 +5,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.core.Ordered;
 import org.springframework.web.filter.OncePerRequestFilter;
 import tech.raxit.gatekeeper.contracts.analytics.GatewayAnalyticsEvent;
 import tech.raxit.gatekeeper.contracts.analytics.GatewayOutcome;
@@ -16,7 +17,15 @@ import java.io.IOException;
 import java.util.concurrent.TimeUnit;
 
 @Slf4j
-public class GatewayAnalyticsFilter extends OncePerRequestFilter {
+public class GatewayAnalyticsFilter extends OncePerRequestFilter implements Ordered {
+
+    public static final int ORDER =
+            Ordered.HIGHEST_PRECEDENCE + 10;
+
+    @Override
+    public int getOrder() {
+        return ORDER;
+    }
 
     private final String gatewayInstanceId;
     private final GatewayAnalyticsPublisher analyticsPublisher;

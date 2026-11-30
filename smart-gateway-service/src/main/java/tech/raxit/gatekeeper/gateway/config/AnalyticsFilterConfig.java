@@ -5,11 +5,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.core.Ordered;
 import tech.raxit.gatekeeper.gateway.analytics.GatewayAnalyticsPublisher;
 import tech.raxit.gatekeeper.gateway.filter.GatewayAnalyticsFilter;
-
-import java.util.UUID;
 
 @Configuration(proxyBeanMethods = false)
 public class AnalyticsFilterConfig {
@@ -41,7 +38,7 @@ public class AnalyticsFilterConfig {
         );
 
         registration.setOrder(
-                Ordered.HIGHEST_PRECEDENCE + 10
+                GatewayAnalyticsFilter.ORDER
         );
 
         return registration;

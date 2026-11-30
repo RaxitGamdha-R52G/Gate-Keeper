@@ -45,6 +45,8 @@ public class GatewayAnalyticsValidator {
 
         validateNonNegative(event.rateLimitRemaining(), "Rate limit remaining");
 
+        validateOrganization(event);
+
         validateRoute(event);
 
         validateForwarding(event);
@@ -56,6 +58,15 @@ public class GatewayAnalyticsValidator {
         validateTimings(event.timings());
     }
 
+    private void validateOrganization(GatewayAnalyticsEvent event) {
+        if (event.organizationId() != null) {
+            require(
+                    event.organizationId() > 0,
+                    "Organization ID must be positive"
+            );
+        }
+    }
+
     private void validateRoute(GatewayAnalyticsEvent event) {
 
         if (event.routeDatabaseId() == null) {
@@ -64,7 +75,7 @@ public class GatewayAnalyticsValidator {
 
         require(event.routeDatabaseId() > 0, "Route database ID must be positive");
 
-        require(event.organizationId() != null && event.organizationId() > 0, "Organization ID is required for a matched route");
+        require(event.organizationId() != null, "Organization ID is required for a matched route");
 
         requireText(event.routeId(), "Route ID");
 

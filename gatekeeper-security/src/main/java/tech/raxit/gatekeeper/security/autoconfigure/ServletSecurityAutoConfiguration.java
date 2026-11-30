@@ -9,6 +9,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthenticationEntryPoint;
 import org.springframework.security.oauth2.server.resource.web.access.BearerTokenAccessDeniedHandler;
@@ -16,6 +17,8 @@ import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 import tech.raxit.gatekeeper.security.config.SecurityConfigurer;
+import tech.raxit.gatekeeper.security.instrumentation.SafeSecurityInstrumentation;
+import tech.raxit.gatekeeper.security.instrumentation.SecurityInstrumentation;
 import tech.raxit.gatekeeper.web.exception.ApiException;
 
 import java.io.IOException;
@@ -34,12 +37,21 @@ public class ServletSecurityAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(AuthenticationEntryPoint.class)
     public AuthenticationEntryPoint authenticationEntryPoint(
-            @Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver
+            @Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver,
+            SecurityInstrumentation securityInstrumentation
     ) {
         BearerTokenAuthenticationEntryPoint delegate =
                 new BearerTokenAuthenticationEntryPoint();
 
+        SafeSecurityInstrumentation safeInstrumentation =
+                new SafeSecurityInstrumentation(securityInstrumentation);
+
         return (request, response, exception) -> {
+            safeInstrumentation.authenticationRequired(
+                    request,
+                    exception
+            );
+
             delegate.commence(request, response, exception);
 
             HttpStatus status =
@@ -65,12 +77,21 @@ public class ServletSecurityAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(AccessDeniedHandler.class)
     public AccessDeniedHandler accessDeniedHandler(
-            @Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver
+            @Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver,
+            SecurityInstrumentation securityInstrumentation
     ) {
         BearerTokenAccessDeniedHandler delegate =
                 new BearerTokenAccessDeniedHandler();
 
+        SafeSecurityInstrumentation safeInstrumentation =
+                new SafeSecurityInstrumentation(securityInstrumentation);
+
         return (request, response, exception) -> {
+            safeInstrumentation.accessDenied(
+                    request,
+                    exception
+            );
+
             delegate.handle(request, response, exception);
 
             resolveSecurityException(
@@ -90,13 +111,26 @@ public class ServletSecurityAutoConfiguration {
     public SecurityConfigurer securityConfigurer(
             JwtAuthenticationConverter jwtAuthenticationConverter,
             AuthenticationEntryPoint authenticationEntryPoint,
-            AccessDeniedHandler accessDeniedHandler
+            AccessDeniedHandler accessDeniedHandler,
+            SecurityInstrumentation securityInstrumentation,
+            JwtDecoder jwtDecoder
     ) {
         return new SecurityConfigurer(
                 jwtAuthenticationConverter,
                 authenticationEntryPoint,
-                accessDeniedHandler
+                accessDeniedHandler,
+                new SafeSecurityInstrumentation(
+                        securityInstrumentation
+                ),
+                jwtDecoder
         );
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(SecurityInstrumentation.class)
+    public SecurityInstrumentation securityInstrumentation() {
+        return new SecurityInstrumentation() {
+        };
     }
 
     private void resolveSecurityException(

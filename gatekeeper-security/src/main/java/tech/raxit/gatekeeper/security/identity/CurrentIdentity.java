@@ -12,11 +12,14 @@ import tech.raxit.gatekeeper.contracts.security.JwtClaimNames;
 public class CurrentIdentity {
 
     public Jwt getJwt() {
-
-        Authentication authentication =
+        return getJwt(
                 SecurityContextHolder
                         .getContext()
-                        .getAuthentication();
+                        .getAuthentication()
+        );
+    }
+
+    public Jwt getJwt(Authentication authentication) {
 
         if (!(authentication instanceof JwtAuthenticationToken jwtAuthentication)
                 || !jwtAuthentication.isAuthenticated()) {
@@ -62,7 +65,34 @@ public class CurrentIdentity {
     }
 
     public Long getRequiredOrganizationId() {
-        Jwt jwt = getJwt();
+        return getRequiredOrganizationId(getJwt());
+    }
+
+    public Long getRequiredOrganizationId(
+            Authentication authentication
+    ) {
+        return getRequiredOrganizationId(
+                getJwt(authentication)
+        );
+    }
+
+    public Long getOrganizationIdOrNull(
+            Authentication authentication
+    ) {
+        Jwt jwt = getJwt(authentication);
+
+        String role = jwt.getClaimAsString(
+                JwtClaimNames.ROLE
+        );
+
+        if (!GatekeeperRoles.ORGANIZATION_ADMIN.equals(role)) {
+            return null;
+        }
+
+        return getRequiredOrganizationId(jwt);
+    }
+
+    private Long getRequiredOrganizationId(Jwt jwt) {
 
         String role = jwt.getClaimAsString(
                 JwtClaimNames.ROLE

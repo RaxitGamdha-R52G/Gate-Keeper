@@ -119,7 +119,9 @@ public final class GatewayAnalyticsContext {
 
     // Route information
     public void recordRoute(GatewayRoute route) {
-        this.organizationId = route.getOrganizationId();
+
+        recordOrganization(route.getOrganizationId());
+
         this.routeDatabaseId = route.getId();
         this.routeId = route.getRouteId();
         this.routeName = route.getName();
@@ -133,11 +135,19 @@ public final class GatewayAnalyticsContext {
             AnalyticsStage stage,
             long operationStartedAt
     ) {
-        long duration = System.nanoTime() - operationStartedAt;
+        recordElapsedDuration(
+                stage,
+                System.nanoTime() - operationStartedAt
+        );
+    }
 
+    public void recordElapsedDuration(
+            AnalyticsStage stage,
+            long durationNanos
+    ) {
         durations.merge(
                 stage,
-                duration,
+                durationNanos,
                 Long::sum
         );
     }
@@ -239,5 +249,24 @@ public final class GatewayAnalyticsContext {
             closed = true;
             context.recordDuration(stage, startedAt);
         }
+    }
+
+    public void recordOrganization(Long organizationId) {
+
+        if (organizationId == null || organizationId <= 0) {
+            throw new IllegalArgumentException(
+                    "Organization ID must be positive"
+            );
+        }
+
+        if (this.organizationId != null
+                && !Objects.equals(this.organizationId, organizationId)) {
+
+            throw new IllegalStateException(
+                    "Analytics organization ID mismatch"
+            );
+        }
+
+        this.organizationId = organizationId;
     }
 }
