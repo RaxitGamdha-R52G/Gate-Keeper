@@ -86,39 +86,19 @@ Each module has its own detailed documentation.
 | [Gatekeeper Security](./gatekeeper-security/README.md) | Shared JWT validation, authenticated identity, security configuration and instrumentation |
 
 ```mermaid
----
-config:
-  layout: dagre
-  flowchart:
-    nodeSpacing: 60
-    rankSpacing: 80
-    curve: linear
----
-flowchart TB
-    M["API Management Service"]
-    G["Smart Gateway Service"]
-    A["Analytics Service"]
-
-    S["Gatekeeper Security"]
-    W["Gatekeeper Web"]
-    C["Gatekeeper Contracts"]
-
-    M --> S
-    G --> S
-    A --> S
-
-    M --> W
-    G --> W
-    A --> W
-
-    M --> C
+flowchart TD
+    M[API Management Service] --> S[Gatekeeper Security]
+    G[Smart Gateway Service] --> S
+    A[Analytics Service] --> S
+    M --> C[Gatekeeper Contracts]
     G --> C
     A --> C
-
-    S --> W
+    M --> W[Gatekeeper Web]
+    G --> W
+    A --> W
     S --> C
+    S --> W
 ```
-
 ## Implemented capabilities
 
 ### API management
