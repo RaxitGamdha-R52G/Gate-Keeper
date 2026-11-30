@@ -12,56 +12,38 @@ web error handling and integration contracts across services.
 ## Architecture
 
 ```mermaid
----
-config:
-  layout: elk
-  flowchart:
-    nodeSpacing: 50
-    rankSpacing: 70
-    curve: linear
----
 flowchart TB
-    subgraph Clients["Clients"]
+    subgraph Clients[Clients]
         direction LR
-        Admin["Management Clients"]
-        Client["API Clients"]
-        Analyst["Analytics Clients"]
+        Admin[Management clients]
+        Client[API clients]
+        Analyst[Analytics clients]
     end
-
-    subgraph Services["Gatekeeper Microservices"]
+    subgraph Services[Gatekeeper services]
         direction LR
-        Management["API Management<br/>:8081"]
-        Gateway["Smart Gateway<br/>:8080"]
-        Analytics["Analytics Service<br/>:8082"]
+        Management[API Management Service :8081]
+        Gateway[Smart Gateway Service :8080]
+        Analytics[Analytics Service :8082]
     end
-
-    subgraph Infrastructure["Infrastructure"]
+    subgraph Infrastructure[Infrastructure]
         direction LR
         MySQL[(MySQL)]
         Kafka[Apache Kafka]
         Redis[(Redis)]
         MongoDB[(MongoDB)]
     end
-
-    Upstream["Upstream APIs"]
-
     Admin --> Management
     Client --> Gateway
     Analyst --> Analytics
-
     Gateway -->|Load configuration| Management
-
     Management --> MySQL
     Management -->|Configuration events| Kafka
-
     Kafka -->|Configuration refresh| Gateway
     Gateway --> Redis
     Gateway -->|Access events| Kafka
-
     Kafka -->|Consume access events| Analytics
     Analytics --> MongoDB
-
-    Gateway -->|Proxy HTTP requests| Upstream
+    Gateway -->|Proxy HTTP requests| Upstream[Upstream APIs]
 ```
 
 ## Modules and documentation
